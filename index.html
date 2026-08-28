@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오늘의 운세</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700;900&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --gold: #c9a96e;
+            --gold-bright: #f0d080;
+            --dark-bg: #0a0a1a;
+            --card-dark: #0d1025;
+            --card-mid: #1a1a2e;
+            --text-cream: #f0e6d3;
+            --text-dim: #7a6a5a;
+        }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-cream);
+            font-family: 'Noto Serif KR', 'Nanum Myeongjo', serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        #canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 860px;
+            margin: 0 auto;
+            padding: 50px 20px 60px;
+            text-align: center;
+        }
+
+        /* ── Header ── */
+        .header { margin-bottom: 48px; }
+
+        .eyebrow {
+            font-size: 13px;
+            letter-spacing: 10px;
+            color: var(--gold);
+            opacity: 0.75;
+            margin-bottom: 14px;
+        }
+
+        h1 {
+            font-size: clamp(34px, 7vw, 58px);
+            font-weight: 900;
+            color: var(--gold-bright);
+            letter-spacing: 6px;
+            text-shadow: 0 0 40px rgba(240,208,128,.45), 0 0 80px rgba(240,208,128,.15);
+            margin-bottom: 14px;
+        }
+
+        .date-line {
+            font-size: 13px;
+            letter-spacing: 4px;
+            color: var(--text-dim);
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            max-width: 280px;
+            margin: 22px auto 0;
+        }
+        .divider-line {
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(to right, transparent, var(--gold), transparent);
+        }
+        .divider-sym { color: var(--gold); font-size: 20px; }
+
+        /* ── Cards grid ── */
+        .cards-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 14px;
+            margin: 44px auto 36px;
+            max-width: 720px;
+        }
+
+        /* ── Single card ── */
+        .card {
+            width: 88px;
+            height: 126px;
+            perspective: 1200px;
+        }
+
+        .card-inner {
+            width: 100%; height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 1s cubic-bezier(.4,0,.2,1);
+        }
+
+        .card.flipped .card-inner { transform: rotateY(180deg); }
+
+        .card-face,
+        .card-front {
+            position: absolute;
+            inset: 0;
+            border-radius: 10px;
+            border: 1px solid rgba(201,169,110,.35);
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        /* Face-down side */
+        .card-face {
+            background: linear-gradient(145deg, #0c0e24 0%, #181832 55%, #0c0e24 100%);
+        }
+        .card-face::after {
+            content: '';
+            position: absolute;
+            inset: 5px;
+            border: 1px solid rgba(201,169,110,.18);
+            border-radius: 6px;
+            pointer-events: none;
+        }
+        .card-face-bg {
+            position: absolute;
+            inset: 0;
+            opacity: .04;
+            background-image:
+                repeating-linear-gradient(45deg,  transparent, transparent 9px, rgba(201,169,110,1) 9px, rgba(201,169,110,1) 10px),
+                repeating-linear-gradient(-45deg, transparent, transparent 9px, rgba(201,169,110,1) 9px, rgba(201,169,110,1) 10px);
+        }
+        .card-face-icon {
+            font-size: 26px;
+            color: rgba(201,169,110,.35);
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Fortune side */
+        .card-front {
+            background: linear-gradient(155deg, #1a0a30 0%, #0d1028 45%, #1a180a 100%);
+            transform: rotateY(180deg);
+            padding: 8px;
+        }
+        .card-front::after {
+            content: '';
+            position: absolute;
+            inset: 4px;
+            border: 1px solid rgba(201,169,110,.55);
+            border-radius: 7px;
+            box-shadow: inset 0 0 18px rgba(201,169,110,.08);
+            pointer-events: none;
+        }
+        .front-hanja {
+            font-size: 30px;
+            line-height: 1.1;
+            white-space: pre-line;
+            color: var(--gold-bright);
+            text-shadow: 0 0 18px rgba(240,208,128,.9);
+            position: relative; z-index: 1;
+        }
+        .front-name {
+            font-size: 10px;
+            letter-spacing: 2px;
+            color: var(--gold);
+            margin-top: 6px;
+            position: relative; z-index: 1;
+        }
+
+        /* Shuffle shake */
+        @keyframes shake {
+            0%   { transform: translateY(0)    rotate(0deg); }
+            25%  { transform: translateY(-6px) rotate(-4deg); }
+            50%  { transform: translateY(0)    rotate(4deg); }
+            75%  { transform: translateY(-3px) rotate(-2deg); }
+            100% { transform: translateY(0)    rotate(0deg); }
+        }
+        .card.shaking { animation: shake .38s ease-in-out; }
+
+        /* Chosen card glow ring */
+        @keyframes ring {
+            0%, 100% { box-shadow: 0 0 8px rgba(201,169,110,.3); }
+            50%       { box-shadow: 0 0 28px rgba(201,169,110,.8), 0 0 50px rgba(201,169,110,.3); }
+        }
+        .card.chosen { animation: ring 1s ease-in-out 2; }
+
+        /* ── Draw button ── */
+        .btn-draw {
+            position: relative;
+            display: inline-block;
+            padding: 15px 52px;
+            font-family: inherit;
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: 5px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            background: linear-gradient(135deg, #c9a96e, #f0d080, #c9a96e);
+            transition: transform .25s, box-shadow .25s;
+            margin-bottom: 10px;
+        }
+        .btn-draw::before {
+            content: '';
+            position: absolute;
+            inset: 2px;
+            background: var(--dark-bg);
+            border-radius: 3px;
+            transition: background .25s;
+        }
+        .btn-draw span {
+            position: relative; z-index: 1;
+            background: linear-gradient(135deg, #c9a96e, #f0d080, #c9a96e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .btn-draw:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 0 30px rgba(201,169,110,.55), 0 0 60px rgba(201,169,110,.2);
+        }
+        .btn-draw:active { transform: translateY(-1px); }
+        .btn-draw:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 12px rgba(201,169,110,.25); }
+            50%       { box-shadow: 0 0 28px rgba(201,169,110,.65), 0 0 55px rgba(201,169,110,.2); }
+        }
+        .btn-draw:not(:disabled) { animation: pulse 2.8s ease-in-out infinite; }
+
+        /* ── Result panel ── */
+        .result-panel {
+            margin-top: 32px;
+            padding: 36px 44px;
+            background: linear-gradient(145deg, rgba(13,16,37,.92), rgba(26,26,46,.92));
+            border: 1px solid rgba(201,169,110,.28);
+            border-radius: 10px;
+            display: none;
+            opacity: 0;
+            transform: translateY(22px);
+            transition: opacity .75s ease, transform .75s ease;
+            position: relative;
+        }
+        .result-panel::before {
+            content: '';
+            position: absolute;
+            inset: 4px;
+            border: 1px solid rgba(201,169,110,.12);
+            border-radius: 7px;
+            pointer-events: none;
+        }
+        .result-panel.show { opacity: 1; transform: translateY(0); }
+
+        .res-hanja {
+            font-size: 68px;
+            line-height: 1.1;
+            white-space: pre-line;
+            color: var(--gold-bright);
+            text-shadow: 0 0 35px rgba(240,208,128,.8), 0 0 70px rgba(240,208,128,.35);
+            margin-bottom: 8px;
+        }
+        .res-name {
+            font-size: 22px;
+            letter-spacing: 7px;
+            color: var(--gold);
+            margin-bottom: 22px;
+        }
+        .res-rule {
+            width: 56px;
+            height: 1px;
+            background: linear-gradient(to right, transparent, var(--gold), transparent);
+            margin: 0 auto 22px;
+        }
+        .res-msg {
+            font-size: 16.5px;
+            line-height: 2;
+            color: var(--text-cream);
+            max-width: 520px;
+            margin: 0 auto;
+            word-break: keep-all;
+            white-space: pre-line;
+        }
+        .res-tags {
+            margin-top: 22px;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .tag {
+            padding: 4px 14px;
+            border: 1px solid rgba(201,169,110,.38);
+            border-radius: 20px;
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: var(--gold);
+        }
+
+        /* ── Footer ── */
+        .footer {
+            margin-top: 64px;
+            font-size: 11px;
+            letter-spacing: 4px;
+            color: var(--text-dim);
+            opacity: .6;
+        }
+
+        /* ── Responsive ── */
+        @media (max-width: 480px) {
+            .card { width: 70px; height: 100px; }
+            .front-hanja { font-size: 22px; }
+            .result-panel { padding: 24px 18px; }
+            .res-hanja { font-size: 52px; }
+            .res-name { font-size: 18px; }
+            .res-msg { font-size: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<div class="container">
+
+    <header class="header">
+        <div class="eyebrow">✦ &nbsp; 天 &nbsp; 地 &nbsp; 人 &nbsp; ✦</div>
+        <h1>오늘의 운세</h1>
+        <div class="date-line" id="dateDisplay"></div>
+        <div class="divider">
+            <div class="divider-line"></div>
+            <span class="divider-sym">☯</span>
+            <div class="divider-line"></div>
+        </div>
+    </header>
+
+    <div class="cards-wrap" id="cardsWrap"></div>
+
+    <button class="btn-draw" id="drawBtn" onclick="draw()">
+        <span>운 &nbsp; 세 &nbsp; 뽑 &nbsp; 기</span>
+    </button>
+
+    <div class="result-panel" id="resultPanel">
+        <div class="res-hanja"  id="resHanja"></div>
+        <div class="res-name"   id="resName"></div>
+        <div class="res-rule"></div>
+        <div class="res-msg"    id="resMsg"></div>
+        <div class="res-tags"   id="resTags"></div>
+    </div>
+
+    <footer class="footer">運命은 스스로 開拓하는 者의 것</footer>
+
+</div>
+
+<script>
+/* ── Particle canvas ───────────────────────────────────── */
+const cvs = document.getElementById('canvas');
+const ctx = cvs.getContext('2d');
+let pts = [];
+
+function resize() {
+    cvs.width  = innerWidth;
+    cvs.height = innerHeight;
+}
+
+function mkPt(rand) {
+    return {
+        x:  Math.random() * cvs.width,
+        y:  rand ? Math.random() * cvs.height : cvs.height + 6,
+        r:  Math.random() * 1.8 + .4,
+        vy: Math.random() * .7  + .2,
+        vx: (Math.random() - .5) * .25,
+        a:  Math.random() * .55 + .15,
+        ph: Math.random() * Math.PI * 2,
+    };
+}
+
+function initPts() {
+    const n = Math.floor(cvs.width * cvs.height / 7500);
+    pts = Array.from({length: n}, () => mkPt(true));
+}
+
+function tick() {
+    ctx.clearRect(0, 0, cvs.width, cvs.height);
+    pts.forEach((p, i) => {
+        p.y  -= p.vy;
+        p.x  += p.vx;
+        p.ph += .018;
+        const a = p.a * (.65 + .35 * Math.sin(p.ph));
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(201,169,110,${a})`;
+        ctx.fill();
+        if (p.y < -8) pts[i] = mkPt(false);
+    });
+    requestAnimationFrame(tick);
+}
+
+resize(); initPts(); tick();
+addEventListener('resize', () => { resize(); initPts(); });
+
+/* ── Card data ─────────────────────────────────────────── */
+const CARDS = [
+    {
+        hanja:'龍', name:'용',
+        msg:'큰 뜻을 품으면 하늘이 길을 열어줍니다.\n오늘은 새로운 시도를 시작하기에 더없이 길한 날입니다.\n두려움을 내려놓고 담대하게 첫 걸음을 내딛으십시오.',
+        tags:['도전','성공','새로운 시작']
+    },
+    {
+        hanja:'鳳', name:'봉황',
+        msg:'고난의 불길 뒤에 찬란한 빛이 기다리고 있습니다.\n지금 힘든 시간을 보내고 있다면, 그것이 바로 부활의 전조입니다.\n인내하면 반드시 결실을 맺을 것입니다.',
+        tags:['부활','번영','인내']
+    },
+    {
+        hanja:'虎', name:'호랑이',
+        msg:'두려움을 떨쳐내고 앞으로 나아가십시오.\n용기 있는 자에게만 복이 찾아옵니다.\n오늘은 결단의 날, 망설임은 뒤로하고 행동하십시오.',
+        tags:['용맹','결단','보호']
+    },
+    {
+        hanja:'蓮', name:'연꽃',
+        msg:'혼탁함 속에서도 맑음을 잃지 마십시오.\n마음이 고요하면 지혜가 열립니다.\n오늘은 내면을 들여다보는 성찰의 시간이 필요한 날입니다.',
+        tags:['청정','지혜','깨달음']
+    },
+    {
+        hanja:'月', name:'달',
+        msg:'보이지 않는 것을 느끼는 날입니다.\n이성보다 직관을 믿으십시오.\n달빛처럼 은은하게 살피면 숨겨진 기회가 모습을 드러낼 것입니다.',
+        tags:['직관','변화','감성']
+    },
+    {
+        hanja:'雲', name:'구름',
+        msg:'머물지 말고 흘러가십시오.\n집착을 내려놓으면 새로운 기운이 찾아옵니다.\n오늘은 고정된 생각을 버리고 흐름에 몸을 맡겨 보십시오.',
+        tags:['자유','변화','여정']
+    },
+    {
+        hanja:'福', name:'복',
+        msg:'오늘은 하늘이 복을 내리는 날입니다.\n작은 것에도 감사한 마음으로 받아드리십시오.\n복은 고요한 마음에 스스로 찾아드는 것입니다.',
+        tags:['행운','감사','풍요']
+    },
+    {
+        hanja:'太\n極', name:'태극',
+        msg:'음과 양이 조화를 이루는 날입니다.\n어느 한쪽으로 치우치지 않는 균형을 찾으십시오.\n중심을 잡으면 모든 것이 제자리를 찾아갑니다.',
+        tags:['균형','조화','중용']
+    },
+];
+
+/* ── Date display ──────────────────────────────────────── */
+const DAY = ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+const d = new Date();
+document.getElementById('dateDisplay').textContent =
+    `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 ${DAY[d.getDay()]}`;
+
+/* ── Render cards ──────────────────────────────────────── */
+const wrap = document.getElementById('cardsWrap');
+
+function renderCards() {
+    wrap.innerHTML = '';
+    CARDS.forEach((c, i) => {
+        const el = document.createElement('div');
+        el.className = 'card';
+        el.id = `c${i}`;
+        el.innerHTML = `
+          <div class="card-inner">
+            <div class="card-face">
+              <div class="card-face-bg"></div>
+              <div class="card-face-icon">✦</div>
+            </div>
+            <div class="card-front">
+              <div class="front-hanja">${c.hanja}</div>
+              <div class="front-name">${c.name}</div>
+            </div>
+          </div>`;
+        wrap.appendChild(el);
+    });
+}
+renderCards();
+
+/* ── Draw logic ────────────────────────────────────────── */
+let busy = false;
+
+function draw() {
+    if (busy) return;
+    busy = true;
+
+    const btn = document.getElementById('drawBtn');
+    btn.disabled = true;
+
+    /* Reset */
+    CARDS.forEach((_, i) => {
+        const el = document.getElementById(`c${i}`);
+        el.classList.remove('flipped','chosen','shaking');
+    });
+    const panel = document.getElementById('resultPanel');
+    panel.style.display = 'none';
+    panel.classList.remove('show');
+
+    const chosen = Math.floor(Math.random() * CARDS.length);
+    let rounds = 0;
+    const maxRounds = 7;
+
+    function doRound() {
+        if (rounds >= maxRounds) {
+            /* Flip chosen card */
+            const el = document.getElementById(`c${chosen}`);
+            el.classList.add('chosen');
+            setTimeout(() => {
+                el.classList.add('flipped');
+                showResult(chosen);
+            }, 400);
+            return;
+        }
+
+        /* Shake 1-3 random cards */
+        const n = Math.floor(Math.random() * 3) + 1;
+        const pool = new Set();
+        while (pool.size < n) pool.add(Math.floor(Math.random() * CARDS.length));
+        pool.forEach(idx => {
+            const el = document.getElementById(`c${idx}`);
+            el.classList.remove('shaking');
+            void el.offsetWidth; /* reflow */
+            el.classList.add('shaking');
+            setTimeout(() => el.classList.remove('shaking'), 380);
+        });
+
+        rounds++;
+        setTimeout(doRound, 190);
+    }
+    doRound();
+}
+
+function showResult(idx) {
+    const c = CARDS[idx];
+    document.getElementById('resHanja').textContent = c.hanja;
+    document.getElementById('resName').textContent  = `[ ${c.name} ]`;
+    document.getElementById('resMsg').textContent   = c.msg;
+    document.getElementById('resTags').innerHTML    =
+        c.tags.map(t => `<span class="tag">${t}</span>`).join('');
+
+    const panel = document.getElementById('resultPanel');
+    panel.style.display = 'block';
+    setTimeout(() => panel.classList.add('show'), 30);
+
+    setTimeout(() => {
+        busy = false;
+        const btn = document.getElementById('drawBtn');
+        btn.disabled = false;
+        btn.querySelector('span').textContent = '다 시 뽑 기';
+    }, 600);
+}
+</script>
+</body>
+</html>
